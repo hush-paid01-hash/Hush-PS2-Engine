@@ -5,6 +5,39 @@
 
 namespace retroshelf {
 namespace {
+struct MemoryOpcodeInfo {
+    bool is_memory_access{false};
+    bool is_store{false};
+    std::uint8_t width{0};
+};
+
+MemoryOpcodeInfo decode_memory_opcode(std::uint32_t instruction) {
+    const std::uint32_t opcode = instruction >> 26U;
+    switch (opcode) {
+    case 0x1A: case 0x1B: return {true, false, 8}; // LDL/LDR
+    case 0x1E: return {true, false, 16};          // LQ
+    case 0x1F: return {true, true, 16};           // SQ
+    case 0x20: case 0x24: return {true, false, 1}; // LB/LBU
+    case 0x21: case 0x25: return {true, false, 2}; // LH/LHU
+    case 0x22: case 0x26: return {true, false, 4}; // LWL/LWR
+    case 0x23: case 0x27: return {true, false, 4}; // LW/LWU
+    case 0x28: return {true, true, 1};             // SB
+    case 0x29: return {true, true, 2};             // SH
+    case 0x2A: case 0x2E: return {true, true, 4};  // SWL/SWR
+    case 0x2B: return {true, true, 4};             // SW
+    case 0x2C: case 0x2D: return {true, true, 8};  // SDL/SDR
+    case 0x30: case 0x31: return {true, false, 4}; // LL/LWC1
+    case 0x34: case 0x35: return {true, false, 8}; // LLD/LDC1
+    case 0x36: return {true, false, 16};           // LQC2
+    case 0x37: return {true, false, 8};            // LD
+    case 0x38: case 0x39: return {true, true, 4};  // SC/SWC1
+    case 0x3C: case 0x3D: return {true, true, 8};  // SCD/SDC1
+    case 0x3E: return {true, true, 16};            // SQC2
+    case 0x3F: return {true, true, 8};             // SD
+    default: return {};
+    }
+}
+
 bool canonicalize_instruction_address(std::uint64_t address, std::uint32_t& normalized) {
     if (address <= 0xFFFFFFFFULL) {
         normalized = static_cast<std::uint32_t>(address);
@@ -70,6 +103,17 @@ EeExecutionRunner::Result EeExecutionRunner::run(std::size_t instruction_budget)
         const bool fetched = canonicalize_instruction_address(instruction_pc, fetch_address) &&
             memory_.read(fetch_address, 4, raw_instruction, &fetch_error);
 
+        const std::uint32_t instruction_word = static_cast<std::uint32_t>(raw_instruction);
+        const MemoryOpcodeInfo memory_opcode = fetched
+            ? decode_memory_opcode(instruction_word) : MemoryOpcodeInfo{};
+        const std::uint32_t base_register = (instruction_word >> 21U) & 0x1FU;
+        const std::uint32_t target_register = (instruction_word >> 16U) & 0x1FU;
+        const std::int16_t signed_immediate =
+            static_cast<std::int16_t>(instruction_word & 0xFFFFU);
+        const std::uint64_t base_register_value = cpu_.reg(base_register);
+        const std::uint64_t effective_address = base_register_value +
+            static_cast<std::uint64_t>(static_cast<std::int64_t>(signed_immediate));
+
         std::string error;
         cpu_.set_ee_interrupt_pending(intc_ != nullptr && intc_->active_pending() != 0U);
         // DMAC INT1 is a separate EE interrupt input from INTC INT0. It is
@@ -112,6 +156,15 @@ EeExecutionRunner::Result EeExecutionRunner::run(std::size_t instruction_budget)
         entry.exception_in_delay_slot = exception_taken && ((cause & Cpu::CauseBd) != 0U);
         entry.exception_epc = exception_taken ? cpu_.cop0_epc() : 0U;
         entry.bad_vaddr = exception_taken ? cpu_.cop0_bad_vaddr() : 0U;
+        entry.memory_access = memory_opcode.is_memory_access;
+        entry.memory_store = memory_opcode.is_store;
+        entry.memory_width = memory_opcode.width;
+        entry.base_register = static_cast<std::uint8_t>(base_register);
+        entry.target_register = static_cast<std::uint8_t>(target_register);
+        entry.signed_immediate = signed_immediate;
+        entry.base_register_value = base_register_value;
+        entry.effective_address = memory_opcode.is_memory_access
+            ? effective_address : 0U;
         entry.next_pc = cpu_.next_pc();
         entry.cop0_status = cpu_.cop0_status();
         if (result.trace.size() < TraceCapacity)
