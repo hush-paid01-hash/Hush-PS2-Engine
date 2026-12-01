@@ -66,14 +66,14 @@ jobs:
 
       - name: Build iOS Simulator app
         run: |
-          xcodebuild \\
-            -project Hush.xcodeproj \\
-            -scheme OriginalPS2 \\
-            -sdk iphonesimulator \\
-            -configuration Debug \\
-            -destination 'generic/platform=iOS Simulator' \\
-            -derivedDataPath build/DerivedData \\
-            CODE_SIGNING_ALLOWED=NO \\
+          xcodebuild \
+            -project Hush.xcodeproj \
+            -scheme OriginalPS2 \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
             build
 
       - name: Upload iOS Simulator app artifact
@@ -86,14 +86,14 @@ jobs:
 
       - name: Build iOS device target (unsigned)
         run: |
-          xcodebuild \\
-            -project Hush.xcodeproj \\
-            -scheme OriginalPS2 \\
-            -sdk iphoneos \\
-            -configuration Debug \\
-            -destination 'generic/platform=iOS' \\
-            -derivedDataPath build/DerivedData \\
-            CODE_SIGNING_ALLOWED=NO \\
+          xcodebuild \
+            -project Hush.xcodeproj \
+            -scheme OriginalPS2 \
+            -sdk iphoneos \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
             build
 
       - name: Upload unsigned iOS device app artifact
