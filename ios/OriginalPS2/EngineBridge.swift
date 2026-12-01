@@ -18,6 +18,28 @@ private func retroshelfEngineTracePC(_ index: UInt64) -> UInt64
 private func retroshelfEngineTraceInstruction(_ index: UInt64) -> UInt32
 @_silgen_name("retroshelf_engine_trace_fetched")
 private func retroshelfEngineTraceFetched(_ index: UInt64) -> Int32
+@_silgen_name("retroshelf_engine_trace_exception_taken")
+private func retroshelfEngineTraceExceptionTaken(_ index: UInt64) -> Int32
+@_silgen_name("retroshelf_engine_trace_exception_code")
+private func retroshelfEngineTraceExceptionCode(_ index: UInt64) -> UInt32
+@_silgen_name("retroshelf_engine_trace_bad_vaddr")
+private func retroshelfEngineTraceBadVAddr(_ index: UInt64) -> UInt64
+@_silgen_name("retroshelf_engine_trace_memory_access")
+private func retroshelfEngineTraceMemoryAccess(_ index: UInt64) -> Int32
+@_silgen_name("retroshelf_engine_trace_memory_store")
+private func retroshelfEngineTraceMemoryStore(_ index: UInt64) -> Int32
+@_silgen_name("retroshelf_engine_trace_memory_width")
+private func retroshelfEngineTraceMemoryWidth(_ index: UInt64) -> UInt32
+@_silgen_name("retroshelf_engine_trace_base_register")
+private func retroshelfEngineTraceBaseRegister(_ index: UInt64) -> UInt32
+@_silgen_name("retroshelf_engine_trace_target_register")
+private func retroshelfEngineTraceTargetRegister(_ index: UInt64) -> UInt32
+@_silgen_name("retroshelf_engine_trace_signed_immediate")
+private func retroshelfEngineTraceSignedImmediate(_ index: UInt64) -> Int32
+@_silgen_name("retroshelf_engine_trace_base_register_value")
+private func retroshelfEngineTraceBaseRegisterValue(_ index: UInt64) -> UInt64
+@_silgen_name("retroshelf_engine_trace_effective_address")
+private func retroshelfEngineTraceEffectiveAddress(_ index: UInt64) -> UInt64
 @_silgen_name("retroshelf_engine_last_execution_message")
 private func retroshelfEngineLastExecutionMessage() -> UnsafePointer<CChar>?
 @_silgen_name("retroshelf_engine_run_disc_subset")
@@ -39,6 +61,17 @@ struct EngineTraceEntry {
     let pc: UInt64
     let instruction: UInt32
     let fetched: Bool
+    let exceptionTaken: Bool
+    let exceptionCode: UInt32
+    let badVAddr: UInt64
+    let memoryAccess: Bool
+    let memoryStore: Bool
+    let memoryWidth: UInt32
+    let baseRegister: UInt32
+    let targetRegister: UInt32
+    let signedImmediate: Int32
+    let baseRegisterValue: UInt64
+    let effectiveAddress: UInt64
 }
 
 struct EngineExecutionReport {
@@ -53,9 +86,20 @@ struct EngineExecutionReport {
         let lines = trace.prefix(12).map { entry -> String in
             let pc = String(entry.pc, radix: 16).uppercased().padding(toLength: 8, withPad: "0", startingAt: 0)
             let word = String(entry.instruction, radix: 16).uppercased().padding(toLength: 8, withPad: "0", startingAt: 0)
-            return "PC 0x\(pc)  instruction 0x\(word)\(entry.fetched ? "" : "  [fetch failed]")"
+            var detail = "PC 0x\\(pc)  instruction 0x\\(word)\\(entry.fetched ? "" : "  [fetch failed]")"
+            if entry.memoryAccess {
+                let direction = entry.memoryStore ? "store" : "load"
+                let base = String(entry.baseRegisterValue, radix: 16).uppercased()
+                let address = String(entry.effectiveAddress, radix: 16).uppercased()
+                detail += "\\n  \\(direction) \\(entry.memoryWidth)-byte operand: base r\\(entry.baseRegister)=0x\\(base), rt=r\\(entry.targetRegister), offset=\\(entry.signedImmediate), EA=0x\\(address)"
+            }
+            if entry.exceptionTaken {
+                let badAddress = String(entry.badVAddr, radix: 16).uppercased()
+                detail += "\\n  exception code=\\(entry.exceptionCode), BadVAddr=0x\\(badAddress)"
+            }
+            return detail
         }
-        return "Instruction trace (first \(lines.count) entries):\n" + lines.joined(separator: "\n")
+        return "Recent instruction trace (last \\(lines.count) entries):\\n" + lines.joined(separator: "\\n")
     }
     var summary: String {
         let reasonText: String
@@ -110,7 +154,18 @@ enum EngineBridge {
             return EngineTraceEntry(
                 pc: retroshelfEngineTracePC(i),
                 instruction: retroshelfEngineTraceInstruction(i),
-                fetched: retroshelfEngineTraceFetched(i) == 1
+                fetched: retroshelfEngineTraceFetched(i) == 1,
+                exceptionTaken: retroshelfEngineTraceExceptionTaken(i) == 1,
+                exceptionCode: retroshelfEngineTraceExceptionCode(i),
+                badVAddr: retroshelfEngineTraceBadVAddr(i),
+                memoryAccess: retroshelfEngineTraceMemoryAccess(i) == 1,
+                memoryStore: retroshelfEngineTraceMemoryStore(i) == 1,
+                memoryWidth: retroshelfEngineTraceMemoryWidth(i),
+                baseRegister: retroshelfEngineTraceBaseRegister(i),
+                targetRegister: retroshelfEngineTraceTargetRegister(i),
+                signedImmediate: retroshelfEngineTraceSignedImmediate(i),
+                baseRegisterValue: retroshelfEngineTraceBaseRegisterValue(i),
+                effectiveAddress: retroshelfEngineTraceEffectiveAddress(i)
             )
         }
         return EngineExecutionReport(instructionsExecuted: executed, finalPC: pc, stopReason: reason, executionMessage: retroshelfEngineLastExecutionMessage().map { String(cString: $0) } ?? "", trace: trace)
@@ -129,7 +184,18 @@ enum EngineBridge {
             return EngineTraceEntry(
                 pc: retroshelfEngineTracePC(i),
                 instruction: retroshelfEngineTraceInstruction(i),
-                fetched: retroshelfEngineTraceFetched(i) == 1
+                fetched: retroshelfEngineTraceFetched(i) == 1,
+                exceptionTaken: retroshelfEngineTraceExceptionTaken(i) == 1,
+                exceptionCode: retroshelfEngineTraceExceptionCode(i),
+                badVAddr: retroshelfEngineTraceBadVAddr(i),
+                memoryAccess: retroshelfEngineTraceMemoryAccess(i) == 1,
+                memoryStore: retroshelfEngineTraceMemoryStore(i) == 1,
+                memoryWidth: retroshelfEngineTraceMemoryWidth(i),
+                baseRegister: retroshelfEngineTraceBaseRegister(i),
+                targetRegister: retroshelfEngineTraceTargetRegister(i),
+                signedImmediate: retroshelfEngineTraceSignedImmediate(i),
+                baseRegisterValue: retroshelfEngineTraceBaseRegisterValue(i),
+                effectiveAddress: retroshelfEngineTraceEffectiveAddress(i)
             )
         }
         return EngineExecutionReport(instructionsExecuted: executed, finalPC: pc, stopReason: reason, executionMessage: retroshelfEngineLastExecutionMessage().map { String(cString: $0) } ?? "", trace: trace)
