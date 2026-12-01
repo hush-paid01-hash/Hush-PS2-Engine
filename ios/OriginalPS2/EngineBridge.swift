@@ -83,7 +83,7 @@ struct EngineExecutionReport {
 
     var traceSummary: String {
         guard !trace.isEmpty else { return "No instruction trace was captured." }
-        let lines = trace.prefix(12).map { entry -> String in
+        let lines = trace.suffix(12).map { entry -> String in
             let pc = String(entry.pc, radix: 16).uppercased().padding(toLength: 8, withPad: "0", startingAt: 0)
             let word = String(entry.instruction, radix: 16).uppercased().padding(toLength: 8, withPad: "0", startingAt: 0)
             var detail = "PC 0x\(pc)  instruction 0x\(word)\(entry.fetched ? "" : "  [fetch failed]")"
@@ -170,7 +170,7 @@ enum EngineBridge {
         }
         return EngineExecutionReport(instructionsExecuted: executed, finalPC: pc, stopReason: reason, executionMessage: retroshelfEngineLastExecutionMessage().map { String(cString: $0) } ?? "", trace: trace)
     }
-    static func runBIOSResetVectorSmokeTest(at url: URL, instructionBudget: UInt64 = 10_000) -> EngineExecutionReport? {
+    static func runBIOSResetVectorSmokeTest(at url: URL, instructionBudget: UInt64 = 150_000) -> EngineExecutionReport? {
         var executed: UInt64 = 0
         var pc: UInt64 = 0
         var reason: Int32 = -1
