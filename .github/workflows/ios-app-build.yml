@@ -8,6 +8,7 @@ on:
       - "engine/**"
       - ".github/workflows/ios-app-build.yml"
       - ".github/workflows/ios-shell-parse.yml"
+      - ".github/scripts/generate-app-icon.swift"
   push:
     branches: [main]
     paths:
@@ -16,6 +17,7 @@ on:
       - "engine/**"
       - ".github/workflows/ios-app-build.yml"
       - ".github/workflows/ios-shell-parse.yml"
+      - ".github/scripts/generate-app-icon.swift"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +36,11 @@ jobs:
           sudo xcode-select --switch /Applications/Xcode.app
           xcodebuild -version
           swift --version
+
+      - name: Generate Hush app icon
+        run: |
+          swift .github/scripts/generate-app-icon.swift ios/OriginalPS2/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          test -s ios/OriginalPS2/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 
       - name: Install XcodeGen
         run: |
@@ -59,14 +66,14 @@ jobs:
 
       - name: Build iOS Simulator app
         run: |
-          xcodebuild \
-            -project Hush.xcodeproj \
-            -scheme OriginalPS2 \
-            -sdk iphonesimulator \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
+          xcodebuild \\
+            -project Hush.xcodeproj \\
+            -scheme OriginalPS2 \\
+            -sdk iphonesimulator \\
+            -configuration Debug \\
+            -destination 'generic/platform=iOS Simulator' \\
+            -derivedDataPath build/DerivedData \\
+            CODE_SIGNING_ALLOWED=NO \\
             build
 
       - name: Upload iOS Simulator app artifact
@@ -79,14 +86,14 @@ jobs:
 
       - name: Build iOS device target (unsigned)
         run: |
-          xcodebuild \
-            -project Hush.xcodeproj \
-            -scheme OriginalPS2 \
-            -sdk iphoneos \
-            -configuration Debug \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
+          xcodebuild \\
+            -project Hush.xcodeproj \\
+            -scheme OriginalPS2 \\
+            -sdk iphoneos \\
+            -configuration Debug \\
+            -destination 'generic/platform=iOS' \\
+            -derivedDataPath build/DerivedData \\
+            CODE_SIGNING_ALLOWED=NO \\
             build
 
       - name: Upload unsigned iOS device app artifact
