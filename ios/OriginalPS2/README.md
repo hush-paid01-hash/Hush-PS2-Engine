@@ -8,7 +8,7 @@ The repository has an XcodeGen project specification at `project.yml`. It define
 
 The `ios-app-build.yml` workflow generates the Xcode project, builds and tests the native engine, then builds both iOS Simulator and unsigned iOS-device app targets. A successful build proves compilation and linking only—not game compatibility, signing, installation, or gameplay.
 
-The iOS workflow generates the 1024×1024 Hush app icon from `.github/scripts/generate-app-icon.swift` before running XcodeGen. The generated PNG is a build-time asset and is not committed as a binary file.
+The iOS workflow generates the 1024×1024 Hush app icon from `.github/scripts/generate-app-icon.swift` using CoreGraphics and ImageIO before running XcodeGen. The generated PNG is a build-time asset and is not committed as a binary file.
 
 The C++ engine remains an incomplete development foundation. It is not yet capable of booting and playing retail PS2 games.
 
