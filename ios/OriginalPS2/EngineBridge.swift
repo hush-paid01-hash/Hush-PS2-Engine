@@ -86,20 +86,20 @@ struct EngineExecutionReport {
         let lines = trace.prefix(12).map { entry -> String in
             let pc = String(entry.pc, radix: 16).uppercased().padding(toLength: 8, withPad: "0", startingAt: 0)
             let word = String(entry.instruction, radix: 16).uppercased().padding(toLength: 8, withPad: "0", startingAt: 0)
-            var detail = "PC 0x\\(pc)  instruction 0x\\(word)\\(entry.fetched ? "" : "  [fetch failed]")"
+            var detail = "PC 0x\(pc)  instruction 0x\(word)\(entry.fetched ? "" : "  [fetch failed]")"
             if entry.memoryAccess {
                 let direction = entry.memoryStore ? "store" : "load"
                 let base = String(entry.baseRegisterValue, radix: 16).uppercased()
                 let address = String(entry.effectiveAddress, radix: 16).uppercased()
-                detail += "\\n  \\(direction) \\(entry.memoryWidth)-byte operand: base r\\(entry.baseRegister)=0x\\(base), rt=r\\(entry.targetRegister), offset=\\(entry.signedImmediate), EA=0x\\(address)"
+                detail += "\n  \(direction) \(entry.memoryWidth)-byte operand: base r\(entry.baseRegister)=0x\(base), rt=r\(entry.targetRegister), offset=\(entry.signedImmediate), EA=0x\(address)"
             }
             if entry.exceptionTaken {
                 let badAddress = String(entry.badVAddr, radix: 16).uppercased()
-                detail += "\\n  exception code=\\(entry.exceptionCode), BadVAddr=0x\\(badAddress)"
+                detail += "\n  exception code=\(entry.exceptionCode), BadVAddr=0x\(badAddress)"
             }
             return detail
         }
-        return "Recent instruction trace (last \\(lines.count) entries):\\n" + lines.joined(separator: "\\n")
+        return "Recent instruction trace (last \(lines.count) entries):\n" + lines.joined(separator: "\n")
     }
     var summary: String {
         let reasonText: String
