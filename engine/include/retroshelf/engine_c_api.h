@@ -71,6 +71,17 @@ uint64_t retroshelf_engine_trace_count(void);
 uint64_t retroshelf_engine_trace_pc(uint64_t index);
 uint32_t retroshelf_engine_trace_instruction(uint64_t index);
 int32_t retroshelf_engine_trace_fetched(uint64_t index);
+int32_t retroshelf_engine_trace_exception_taken(uint64_t index);
+uint32_t retroshelf_engine_trace_exception_code(uint64_t index);
+uint64_t retroshelf_engine_trace_bad_vaddr(uint64_t index);
+int32_t retroshelf_engine_trace_memory_access(uint64_t index);
+int32_t retroshelf_engine_trace_memory_store(uint64_t index);
+uint32_t retroshelf_engine_trace_memory_width(uint64_t index);
+uint32_t retroshelf_engine_trace_base_register(uint64_t index);
+uint32_t retroshelf_engine_trace_target_register(uint64_t index);
+int32_t retroshelf_engine_trace_signed_immediate(uint64_t index);
+uint64_t retroshelf_engine_trace_base_register_value(uint64_t index);
+uint64_t retroshelf_engine_trace_effective_address(uint64_t index);
 /* Diagnostic message from the most recent bounded execution run. */
 const char *retroshelf_engine_last_execution_message(void);
 
