@@ -32,6 +32,7 @@ void EeVif1CommandDecoder::reset() {
     pending_opcode_ = 0;
     pending_num_ = pending_immediate_ = 0;
     unpack_address_ = unpack_remaining_ = 0;
+    unpack_cycle_length_ = unpack_write_length_ = unpack_cycle_position_ = 0;
     unpack_format_ = unpack_payload_bytes_ = 0;
     unpack_components_ = unpack_component_bits_ = 0;
     unpack_unsigned_ = false;
@@ -100,11 +101,19 @@ bool EeVif1CommandDecoder::process_available() {
                     vector[lane * 4U + byte] =
                         static_cast<std::uint8_t>(components[lane] >> (byte * 8U));
             }
-            if (!memory_.write_data(unpack_address_, vector, sizeof(vector))) {
-                set_error("VIF1 UNPACK exceeds VU1 data memory");
-                return false;
+            // In skip mode, CL is greater than WL. Every source vector is
+            // consumed, but only the first WL vectors in each CL-sized cycle
+            // are written to consecutive destination vectors.
+            if (unpack_cycle_position_ < unpack_write_length_) {
+                if (!memory_.write_data(unpack_address_, vector, sizeof(vector))) {
+                    set_error("VIF1 UNPACK exceeds VU1 data memory");
+                    return false;
+                }
+                unpack_address_ += 16U;
             }
-            unpack_address_ += 16U;
+            ++unpack_cycle_position_;
+            if (unpack_cycle_position_ >= unpack_cycle_length_)
+                unpack_cycle_position_ = 0U;
             --unpack_remaining_;
             pending_.erase(pending_.begin(), pending_.begin() +
                            static_cast<std::ptrdiff_t>(unpack_payload_bytes_));
@@ -171,12 +180,15 @@ bool EeVif1CommandDecoder::execute_command(std::uint32_t code) {
     switch (opcode) {
     case 0x00: // NOP
         return true;
-    case 0x01: // STCYCL
-        if ((immediate & 0xFFFFU) != 0x0101U) {
-            set_error("VIF1 STCYCL currently supports only CL=1, WL=1");
+    case 0x01: { // STCYCL
+        const std::uint32_t cycle_length = immediate & 0xFFU;
+        const std::uint32_t write_length = (immediate >> 8U) & 0xFFU;
+        if (cycle_length == 0U || write_length == 0U) {
+            set_error("VIF1 STCYCL zero-length cycles are not implemented");
             return false;
         }
         return registers_.write(EeVif1Registers::CycleOffset, word);
+    }
     case 0x02: { // OFFSET (VIF1)
         if (!registers_.write(EeVif1Registers::OfstOffset, word)) return false;
         registers_.clear_status_flags(EeVif1Registers::StatDbf);
@@ -251,13 +263,36 @@ bool EeVif1CommandDecoder::execute_command(std::uint32_t code) {
         unpack_unsigned_ = (immediate & 0x4000U) != 0U;
         const std::uint32_t input_bits = unpack_components_ * unpack_component_bits_;
         const std::uint32_t bytes_per_vector = ((input_bits + 31U) / 32U) * 4U;
-        if (count > (Vu1Memory::DataMemorySize - unpack_address_) / 16U) {
-            set_error("VIF1 UNPACK vector range exceeds VU1 data memory");
+        std::vector<std::uint8_t> cycle_word;
+        if (!registers_.read(EeVif1Registers::CycleOffset, 4U, cycle_word) ||
+            cycle_word.size() != 4U) {
+            set_error("VIF1 CYCLE register is unavailable");
+            return false;
+        }
+        const std::uint32_t cycle = load_u32(cycle_word.data());
+        const std::uint32_t cycle_length = cycle & 0xFFU;
+        const std::uint32_t write_length = (cycle >> 8U) & 0xFFU;
+        if (cycle_length == 0U || write_length == 0U) {
+            set_error("VIF1 UNPACK requires nonzero CL and WL");
+            return false;
+        }
+        if (cycle_length < write_length) {
+            set_error("VIF1 UNPACK fill cycles (CL < WL) are not implemented yet");
+            return false;
+        }
+        const std::uint32_t output_vectors =
+            (count / cycle_length) * write_length +
+            std::min(count % cycle_length, write_length);
+        if (output_vectors > (Vu1Memory::DataMemorySize - unpack_address_) / 16U) {
+            set_error("VIF1 UNPACK output range exceeds VU1 data memory");
             return false;
         }
         unpack_format_ = format;
         unpack_payload_bytes_ = bytes_per_vector;
         unpack_remaining_ = count;
+        unpack_cycle_length_ = cycle_length;
+        unpack_write_length_ = write_length;
+        unpack_cycle_position_ = 0U;
         registers_.set_command_status(3U);
         return true;
     }
