@@ -85,6 +85,14 @@ int main() {
  check(!decoder.consume(fill_cycle.data(),fill_cycle.size()),"fails closed for unsupported STCYCL fill mode");
  decoder.reset();
  check(decoder.consume(restore_cycle.data(),restore_cycle.size()),"restores supported cycle after rejected fill mode");
+ // V4-5 is a packed 5:5:5:1 colour format, with a two-byte source
+ // element expanded to four 32-bit destination lanes.
+ std::vector<std::uint8_t> v4_5; append32(v4_5,0x6F014000U); append32(v4_5,0x0000FFFFU);
+ check(decoder.consume(v4_5.data(),v4_5.size()),"decodes packed V4-5 colour UNPACK");
+ std::array<std::uint8_t,16> v4_5_read{}; mem.read_data(192U,v4_5_read.data(),v4_5_read.size());
+ check(v4_5_read[0]==0xF8 && v4_5_read[4]==0xF8 && v4_5_read[8]==0xF8 && v4_5_read[12]==0x80 &&
+       v4_5_read[1]==0 && v4_5_read[5]==0 && v4_5_read[9]==0 && v4_5_read[13]==0,
+       "V4-5 expands 5:5:5:1 channels into zero-extended 8-bit values");
  std::vector<std::uint8_t> invalid_unpack; append32(invalid_unpack,0x6301000CU);
  check(!decoder.consume(invalid_unpack.data(),invalid_unpack.size()),"rejects reserved UNPACK format slots");
  decoder.reset();
