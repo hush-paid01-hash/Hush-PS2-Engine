@@ -59,6 +59,32 @@ int main() {
  check(decoder.consume(v4_16.data(),v4_16.size()),"decodes V4-16 UNPACK");
  std::array<std::uint8_t,16> v4_16_read{}; mem.read_data(176U,v4_16_read.data(),v4_16_read.size());
  check(v4_16_read[0]==0x11 && v4_16_read[4]==0x22 && v4_16_read[8]==0x33 && v4_16_read[12]==0x44,"V4-16 expands four packed 16-bit components");
+ // STCYCL skip mode: CL=2, WL=1 consumes two source vectors but
+ // writes only the first vector in each cycle to consecutive VU1 addresses.
+ std::vector<std::uint8_t> skip_cycle;
+ append32(skip_cycle,0x01000102U);
+ append32(skip_cycle,0x60020020U);
+ append32(skip_cycle,0x11223344U);
+ append32(skip_cycle,0x55667788U);
+ check(decoder.consume(skip_cycle.data(),skip_cycle.size()),"decodes STCYCL skip mode and consumes skipped UNPACK vectors");
+ std::array<std::uint8_t,16> skip_written{};
+ std::array<std::uint8_t,16> skip_untouched{};
+ check(mem.read_data(0x200U,skip_written.data(),skip_written.size()) &&
+       mem.read_data(0x210U,skip_untouched.data(),skip_untouched.size()),
+       "reads skip-mode UNPACK destination range");
+ bool skip_replicated=true;
+ for(std::size_t i=0;i<skip_written.size();++i)
+     skip_replicated=skip_replicated && skip_written[i]==std::array<std::uint8_t,4>{{0x44,0x33,0x22,0x11}}[i%4U];
+ bool skip_zero=true;
+ for(const auto byte:skip_untouched) skip_zero=skip_zero && byte==0U;
+ check(skip_replicated && skip_zero,"CL=2/WL=1 writes the first vector and skips the second destination write");
+ std::vector<std::uint8_t> restore_cycle; append32(restore_cycle,0x01000101U);
+ check(decoder.consume(restore_cycle.data(),restore_cycle.size()),"restores one-to-one VIF1 UNPACK cycle");
+ std::vector<std::uint8_t> fill_cycle; append32(fill_cycle,0x01000201U);
+ append32(fill_cycle,0x60010030U); append32(fill_cycle,0xAABBCCDDU);
+ check(!decoder.consume(fill_cycle.data(),fill_cycle.size()),"fails closed for unsupported STCYCL fill mode");
+ decoder.reset();
+ check(decoder.consume(restore_cycle.data(),restore_cycle.size()),"restores supported cycle after rejected fill mode");
  std::vector<std::uint8_t> invalid_unpack; append32(invalid_unpack,0x6301000CU);
  check(!decoder.consume(invalid_unpack.data(),invalid_unpack.size()),"rejects reserved UNPACK format slots");
  decoder.reset();
