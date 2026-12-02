@@ -74,7 +74,18 @@ bool EeVif1CommandDecoder::process_available() {
             }
             std::uint8_t vector[16]{};
             std::uint32_t components[4]{};
-            for (std::uint32_t component = 0; component < unpack_components_; ++component) {
+            if (unpack_format_ == 15U) {
+                // V4-5 is a packed 5:5:5:1 colour value. Unlike the other
+                // UNPACK families it always zero-extends to 8-bit channel
+                // values and ignores STMOD/USN.
+                const std::uint32_t packed =
+                    static_cast<std::uint32_t>(pending_[0]) |
+                    (static_cast<std::uint32_t>(pending_[1]) << 8U);
+                components[0] = (packed & 0x001FU) << 3U;
+                components[1] = (packed & 0x03E0U) >> 2U;
+                components[2] = (packed & 0x7C00U) >> 7U;
+                components[3] = (packed & 0x8000U) >> 8U;
+            } else for (std::uint32_t component = 0; component < unpack_components_; ++component) {
                 std::uint32_t raw = 0;
                 const std::uint32_t bit_offset = component * unpack_component_bits_;
                 for (std::uint32_t bit = 0; bit < unpack_component_bits_; ++bit) {
@@ -232,8 +243,8 @@ bool EeVif1CommandDecoder::execute_command(std::uint32_t code) {
 
     if (opcode >= 0x60U && opcode <= 0x7FU) {
         const std::uint32_t format = opcode & 0x0FU;
-        if ((opcode & 0x10U) != 0U || format == 0x0FU) {
-            set_error("VIF1 UNPACK write masks and V4-5 are not implemented yet");
+        if ((opcode & 0x10U) != 0U) {
+            set_error("VIF1 UNPACK write masks are not implemented yet");
             return false;
         }
         const std::uint32_t count = num == 0U ? 256U : num;
@@ -256,13 +267,18 @@ bool EeVif1CommandDecoder::execute_command(std::uint32_t code) {
         };
         unpack_components_ = component_counts[format];
         unpack_component_bits_ = component_widths[format];
-        if (unpack_components_ == 0U) {
+        if (format == 15U) {
+            unpack_components_ = 4U;
+            unpack_component_bits_ = 5U;
+        } else if (unpack_components_ == 0U) {
             set_error("VIF1 UNPACK format is reserved or unsupported");
             return false;
         }
         unpack_unsigned_ = (immediate & 0x4000U) != 0U;
-        const std::uint32_t input_bits = unpack_components_ * unpack_component_bits_;
-        const std::uint32_t bytes_per_vector = ((input_bits + 31U) / 32U) * 4U;
+        const std::uint32_t input_bits = format == 15U
+            ? 16U : unpack_components_ * unpack_component_bits_;
+        const std::uint32_t bytes_per_vector = format == 15U
+            ? 2U : ((input_bits + 31U) / 32U) * 4U;
         std::vector<std::uint8_t> cycle_word;
         if (!registers_.read(EeVif1Registers::CycleOffset, 4U, cycle_word) ||
             cycle_word.size() != 4U) {
