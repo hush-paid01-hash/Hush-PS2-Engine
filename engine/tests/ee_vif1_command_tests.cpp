@@ -87,7 +87,7 @@ int main() {
  check(decoder.consume(restore_cycle.data(),restore_cycle.size()),"restores supported cycle after rejected fill mode");
  // V4-5 is a packed 5:5:5:1 colour format, with a two-byte source
  // element expanded to four 32-bit destination lanes.
- std::vector<std::uint8_t> v4_5; append32(v4_5,0x6F014000U); v4_5.push_back(0xFFU); v4_5.push_back(0xFFU);
+ std::vector<std::uint8_t> v4_5; append32(v4_5,0x6F01400CU); v4_5.push_back(0xFFU); v4_5.push_back(0xFFU);
  check(decoder.consume(v4_5.data(),v4_5.size()),"decodes packed V4-5 colour UNPACK");
  std::array<std::uint8_t,16> v4_5_read{}; mem.read_data(192U,v4_5_read.data(),v4_5_read.size());
  check(v4_5_read[0]==0xF8 && v4_5_read[4]==0xF8 && v4_5_read[8]==0xF8 && v4_5_read[12]==0x80 &&
