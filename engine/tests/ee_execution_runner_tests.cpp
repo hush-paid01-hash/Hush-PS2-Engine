@@ -76,6 +76,50 @@ int main() {
     assert(cpu.reg(11) == 9);
     assert(handler.final_pc == exception_vector + 4U);
 
+    // A misaligned EE LQ fault must retain its decoded memory operand.
+    // LQ t0, 4(t1) uses a 16-byte access at 0x304, which is misaligned.
+    constexpr std::uint32_t lq_misaligned =
+        (0x1EU << 26U) | (1U << 21U) | (8U << 16U) | 4U;
+    assert(memory.write(start + 20U, 4U, lq_misaligned, &error));
+    cpu.reset();
+    cpu.set_reg(1U, 0x300U);
+    cpu.set_pc(start + 20U);
+    const auto lq_fault = runner.run(1U);
+    assert(lq_fault.trace.size() == 1U);
+    assert(lq_fault.trace[0].memory_access);
+    assert(!lq_fault.trace[0].memory_store);
+    assert(lq_fault.trace[0].memory_width == 16U);
+    assert(lq_fault.trace[0].base_register == 1U);
+    assert(lq_fault.trace[0].target_register == 8U);
+    assert(lq_fault.trace[0].signed_immediate == 4);
+    assert(lq_fault.trace[0].base_register_value == 0x300U);
+    assert(lq_fault.trace[0].effective_address == 0x304U);
+    assert(lq_fault.trace[0].exception_taken);
+    assert(lq_fault.trace[0].bad_vaddr == 0x304U);
+    assert(lq_fault.trace[0].exception_code == retroshelf::Cpu::ExcAddressErrorLoad);
+
+    // A successful SQ still reports store direction and sign-extends a
+    // negative immediate when calculating its effective address.
+    constexpr std::uint32_t sq_negative_offset =
+        (0x1FU << 26U) | (1U << 21U) | (8U << 16U) | 0xFFF0U;
+    assert(memory.write(start + 24U, 4U, sq_negative_offset, &error));
+    cpu.reset();
+    cpu.set_reg(1U, 0x310U);
+    cpu.set_reg(8U, 0x0123456789ABCDEFULL);
+    cpu.set_reg_high(8U, 0xFEDCBA9876543210ULL);
+    cpu.set_pc(start + 24U);
+    const auto sq_trace = runner.run(1U);
+    assert(sq_trace.trace.size() == 1U);
+    assert(sq_trace.trace[0].memory_access);
+    assert(sq_trace.trace[0].memory_store);
+    assert(sq_trace.trace[0].memory_width == 16U);
+    assert(sq_trace.trace[0].base_register == 1U);
+    assert(sq_trace.trace[0].target_register == 8U);
+    assert(sq_trace.trace[0].signed_immediate == -16);
+    assert(sq_trace.trace[0].base_register_value == 0x310U);
+    assert(sq_trace.trace[0].effective_address == 0x300U);
+    assert(sq_trace.trace[0].instruction_completed);
+
     // Architected exceptions should enter their handler within the same
     // bounded run. Unsupported opcodes above remain diagnostic stop conditions.
     constexpr std::uint32_t syscall_instruction = 0x0000000CU;

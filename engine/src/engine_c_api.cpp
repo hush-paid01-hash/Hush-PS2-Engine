@@ -222,7 +222,7 @@ extern "C" int32_t retroshelf_engine_run_bios_reset_vector(
     // Exercise the reset vector with the currently modelled EE timer and INTC
     // devices connected. This remains a bounded smoke test, not a full BIOS boot.
     const auto result = runner.run_from_bios_reset_vector(static_cast<std::size_t>(budget));
-    g_last_trace = result.trace;
+    g_last_trace = result.tail_trace;
     g_last_execution_message = result.message;
 
     if (instructions_executed)
@@ -266,6 +266,40 @@ extern "C" int32_t retroshelf_engine_trace_fetched(uint64_t index) {
     return g_last_trace[static_cast<std::size_t>(index)].fetched ? 1 : 0;
 }
 
+extern "C" int32_t retroshelf_engine_trace_exception_taken(uint64_t index) {
+    return index < g_last_trace.size() && g_last_trace[static_cast<std::size_t>(index)].exception_taken ? 1 : 0;
+}
+extern "C" uint32_t retroshelf_engine_trace_exception_code(uint64_t index) {
+    return index < g_last_trace.size() ? g_last_trace[static_cast<std::size_t>(index)].exception_code : 0U;
+}
+extern "C" uint64_t retroshelf_engine_trace_bad_vaddr(uint64_t index) {
+    return index < g_last_trace.size() ? g_last_trace[static_cast<std::size_t>(index)].bad_vaddr : 0U;
+}
+extern "C" int32_t retroshelf_engine_trace_memory_access(uint64_t index) {
+    return index < g_last_trace.size() && g_last_trace[static_cast<std::size_t>(index)].memory_access ? 1 : 0;
+}
+extern "C" int32_t retroshelf_engine_trace_memory_store(uint64_t index) {
+    return index < g_last_trace.size() && g_last_trace[static_cast<std::size_t>(index)].memory_store ? 1 : 0;
+}
+extern "C" uint32_t retroshelf_engine_trace_memory_width(uint64_t index) {
+    return index < g_last_trace.size() ? g_last_trace[static_cast<std::size_t>(index)].memory_width : 0U;
+}
+extern "C" uint32_t retroshelf_engine_trace_base_register(uint64_t index) {
+    return index < g_last_trace.size() ? g_last_trace[static_cast<std::size_t>(index)].base_register : 0U;
+}
+extern "C" uint32_t retroshelf_engine_trace_target_register(uint64_t index) {
+    return index < g_last_trace.size() ? g_last_trace[static_cast<std::size_t>(index)].target_register : 0U;
+}
+extern "C" int32_t retroshelf_engine_trace_signed_immediate(uint64_t index) {
+    return index < g_last_trace.size() ? g_last_trace[static_cast<std::size_t>(index)].signed_immediate : 0;
+}
+extern "C" uint64_t retroshelf_engine_trace_base_register_value(uint64_t index) {
+    return index < g_last_trace.size() ? g_last_trace[static_cast<std::size_t>(index)].base_register_value : 0U;
+}
+extern "C" uint64_t retroshelf_engine_trace_effective_address(uint64_t index) {
+    return index < g_last_trace.size() ? g_last_trace[static_cast<std::size_t>(index)].effective_address : 0U;
+}
+
 extern "C" const char *retroshelf_engine_last_execution_message(void) {
     return g_last_execution_message.c_str();
 }
@@ -294,7 +328,7 @@ extern "C" int32_t retroshelf_engine_run_disc_subset(
                            static_cast<uint64_t>(std::numeric_limits<std::size_t>::max())));
     const auto result = retroshelf::load_and_execute_ps2_disc(disc, memory, cpu, budget);
     if (!result.image_loaded) return 0;
-    g_last_trace = result.execution.trace;
+    g_last_trace = result.execution.tail_trace;
     g_last_execution_message = result.execution.message;
 
     if (instructions_executed)

@@ -40,6 +40,16 @@ public:
         bool exception_in_delay_slot{false};
         std::uint64_t exception_epc{0};
         std::uint64_t bad_vaddr{0};
+        // Decoded memory operands are captured before execution so an address
+        // fault retains the exact base register and effective-address inputs.
+        bool memory_access{false};
+        bool memory_store{false};
+        std::uint8_t memory_width{0};
+        std::uint8_t base_register{0};
+        std::uint8_t target_register{0};
+        std::int16_t signed_immediate{0};
+        std::uint64_t base_register_value{0};
+        std::uint64_t effective_address{0};
         std::uint64_t next_pc{0};
         std::uint32_t cop0_status{0};
     };

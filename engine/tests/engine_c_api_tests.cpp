@@ -16,6 +16,17 @@ int main() {
     assert(retroshelf_engine_trace_pc(0U) == 0U);
     assert(retroshelf_engine_trace_instruction(0U) == 0U);
     assert(retroshelf_engine_trace_fetched(0U) == -1);
+    assert(retroshelf_engine_trace_exception_taken(0U) == 0);
+    assert(retroshelf_engine_trace_exception_code(0U) == 0U);
+    assert(retroshelf_engine_trace_bad_vaddr(0U) == 0U);
+    assert(retroshelf_engine_trace_memory_access(0U) == 0);
+    assert(retroshelf_engine_trace_memory_store(0U) == 0);
+    assert(retroshelf_engine_trace_memory_width(0U) == 0U);
+    assert(retroshelf_engine_trace_base_register(0U) == 0U);
+    assert(retroshelf_engine_trace_target_register(0U) == 0U);
+    assert(retroshelf_engine_trace_signed_immediate(0U) == 0);
+    assert(retroshelf_engine_trace_base_register_value(0U) == 0U);
+    assert(retroshelf_engine_trace_effective_address(0U) == 0U);
     assert(retroshelf_engine_last_execution_message() != nullptr);
     assert(std::strlen(retroshelf_engine_last_execution_message()) == 0U);
     assert(retroshelf_engine_last_execution_message() != nullptr);
@@ -135,6 +146,37 @@ int main() {
     assert(std::strstr(retroshelf_engine_last_execution_message(), "Unsupported instruction") != nullptr);
     assert(retroshelf_engine_trace_count() == 1U);
     assert(retroshelf_engine_trace_fetched(0U) == 1);
+
+    // The native C ABI must expose the failing instruction's decoded operand
+    // and the recent tail of a long-running BIOS trace to the iOS frontend.
+    const auto memoryFaultBios = biosDir / "memory-fault-bios.bin";
+    {
+        std::ofstream out(memoryFaultBios, std::ios::binary);
+        const std::uint32_t words[] = {
+            (0x09U << 26U) | (1U << 16U) | 0x300U, // ADDIU at,zero,0x300
+            (0x1EU << 26U) | (1U << 21U) | (8U << 16U) | 4U // LQ t0,4(at)
+        };
+        for (const std::uint32_t word : words) {
+            out.put(static_cast<char>(word & 0xFFU));
+            out.put(static_cast<char>((word >> 8U) & 0xFFU));
+            out.put(static_cast<char>((word >> 16U) & 0xFFU));
+            out.put(static_cast<char>((word >> 24U) & 0xFFU));
+        }
+    }
+    assert(retroshelf_engine_run_bios_reset_vector(
+        memoryFaultBios.string().c_str(), 2, &biosInstructions, &biosPC, &biosReason) == 1);
+    assert(retroshelf_engine_trace_count() == 2U);
+    assert(retroshelf_engine_trace_memory_access(1U) == 1);
+    assert(retroshelf_engine_trace_memory_store(1U) == 0);
+    assert(retroshelf_engine_trace_memory_width(1U) == 16U);
+    assert(retroshelf_engine_trace_base_register(1U) == 1U);
+    assert(retroshelf_engine_trace_target_register(1U) == 8U);
+    assert(retroshelf_engine_trace_signed_immediate(1U) == 4);
+    assert(retroshelf_engine_trace_base_register_value(1U) == 0x300U);
+    assert(retroshelf_engine_trace_effective_address(1U) == 0x304U);
+    assert(retroshelf_engine_trace_exception_taken(1U) == 1);
+    assert(retroshelf_engine_trace_bad_vaddr(1U) == 0x304U);
+    assert(retroshelf_engine_trace_exception_code(1U) != 0U);
 
     biosInstructions = 99;
     biosPC = 99;

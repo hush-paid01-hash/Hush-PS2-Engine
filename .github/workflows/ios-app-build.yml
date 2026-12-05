@@ -8,6 +8,7 @@ on:
       - "engine/**"
       - ".github/workflows/ios-app-build.yml"
       - ".github/workflows/ios-shell-parse.yml"
+      - ".github/scripts/generate-app-icon.swift"
   push:
     branches: [main]
     paths:
@@ -16,6 +17,7 @@ on:
       - "engine/**"
       - ".github/workflows/ios-app-build.yml"
       - ".github/workflows/ios-shell-parse.yml"
+      - ".github/scripts/generate-app-icon.swift"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +36,11 @@ jobs:
           sudo xcode-select --switch /Applications/Xcode.app
           xcodebuild -version
           swift --version
+
+      - name: Generate Hush app icon
+        run: |
+          swift .github/scripts/generate-app-icon.swift ios/OriginalPS2/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          test -s ios/OriginalPS2/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 
       - name: Install XcodeGen
         run: |
