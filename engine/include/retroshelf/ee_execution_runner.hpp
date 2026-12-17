@@ -30,6 +30,13 @@ public:
     };
 
     struct TraceEntry {
+        enum class MainRamRegion : std::uint8_t {
+            NotMainRam = 0,
+            Main = 1,
+            Mirror = 2,
+            Accelerated = 3
+        };
+
         std::uint64_t pc{0};
         std::uint32_t instruction{0};
         bool fetched{false};
@@ -42,6 +49,20 @@ public:
         std::uint64_t bad_vaddr{0};
         std::uint64_t next_pc{0};
         std::uint32_t cop0_status{0};
+        bool memory_operand_valid{false};
+        std::uint8_t memory_base_register{0};
+        std::uint8_t memory_target_register{0};
+        std::int16_t memory_immediate{0};
+        std::uint64_t memory_base_value{0};
+        std::uint64_t memory_effective_address{0};
+        bool memory_effective_address_canonical32{false};
+        std::uint32_t memory_effective_address_32{0};
+        std::size_t memory_access_width{0};
+        bool memory_store{false};
+        MainRamRegion memory_main_ram_region{MainRamRegion::NotMainRam};
+        bool memory_main_ram_in_range{false};
+        bool memory_main_ram_aligned{false};
+        std::size_t memory_main_ram_offset{0};
     };
 
     static constexpr std::size_t TraceCapacity = 256;
