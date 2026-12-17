@@ -78,3 +78,8 @@ Use only BIOS and game images you are legally entitled to use. The portable engi
 The test CPU now supports J, JAL, JR, JALR, BEQ, BNE, BLEZ, BGTZ, BLTZ, BGEZ, BLTZAL and BGEZAL with one-instruction
 delay slots (no "likely" branches, no branch-in-delay-slot, no fetch-time address errors for unaligned jump targets).
 A partial COP0 model records Status.EXL/BEV, Cause.ExcCode/BD, EPC, and BadVAddr, and selects the normal `0x80000180` or bootstrap `0xBFC00380` general exception vector. Exceptions in a delay slot set Cause.BD and EPC to the branch address. Canonical sign-extended KSEG instruction fetch is supported. This is not a full Emotion Engine and cannot yet complete a real BIOS boot.
+
+The BIOS/disc runner trace output includes decoded opcode names and structured
+memory-operand diagnostics (base register/value, signed immediate, effective
+address, access width/direction, and EE main-RAM alias/alignment status) to
+support real-BIOS fault triage without altering address translation behavior.

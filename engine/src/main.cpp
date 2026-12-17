@@ -25,6 +25,64 @@
 
 namespace {
 constexpr std::size_t DefaultBudget = 10000;
+
+const char* decode_opcode(std::uint32_t instruction) {
+    const std::uint32_t opcode = (instruction >> 26U) & 0x3FU;
+    switch (opcode) {
+        case 0x00: {
+            const std::uint32_t funct = instruction & 0x3FU;
+            switch (funct) {
+                case 0x0C: return "SYSCALL";
+                case 0x0D: return "BREAK";
+                case 0x08: return "JR";
+                case 0x09: return "JALR";
+                case 0x21: return "ADDU";
+                default: return "SPECIAL";
+            }
+        }
+        case 0x01: return "REGIMM";
+        case 0x02: return "J";
+        case 0x03: return "JAL";
+        case 0x04: return "BEQ";
+        case 0x05: return "BNE";
+        case 0x06: return "BLEZ";
+        case 0x07: return "BGTZ";
+        case 0x08: return "ADDI";
+        case 0x09: return "ADDIU";
+        case 0x0D: return "ORI";
+        case 0x0F: return "LUI";
+        case 0x1E: return "LQ";
+        case 0x1F: return "SQ";
+        case 0x20: return "LB";
+        case 0x21: return "LH";
+        case 0x23: return "LW";
+        case 0x24: return "LBU";
+        case 0x25: return "LHU";
+        case 0x27: return "LWU";
+        case 0x28: return "SB";
+        case 0x29: return "SH";
+        case 0x2B: return "SW";
+        case 0x31: return "LWC1";
+        case 0x32: return "LQC2";
+        case 0x37: return "LD";
+        case 0x39: return "SWC1";
+        case 0x3A: return "SQC2";
+        case 0x3F: return "SD";
+        default: return "UNKNOWN";
+    }
+}
+
+const char* main_ram_region_name(retroshelf::EeExecutionRunner::TraceEntry::MainRamRegion region) {
+    using Region = retroshelf::EeExecutionRunner::TraceEntry::MainRamRegion;
+    switch (region) {
+        case Region::Main: return "main";
+        case Region::Mirror: return "mirror";
+        case Region::Accelerated: return "accelerated";
+        case Region::NotMainRam: return "not-main-ram";
+    }
+    return "not-main-ram";
+}
+
 const char* stop_reason(retroshelf::EeExecutionRunner::StopReason reason) {
     using Reason = retroshelf::EeExecutionRunner::StopReason;
     switch (reason) {
@@ -49,11 +107,34 @@ void print_trace(const retroshelf::EeExecutionRunner::Result& result) {
         for (const auto& entry : entries) {
             std::cout << "PC=0x" << std::hex << std::setw(8) << std::setfill('0') << entry.pc
                       << " instruction=0x" << std::setw(8) << entry.instruction
+                      << " opcode=" << decode_opcode(entry.instruction)
                       << std::dec << " fetched=" << (entry.fetched ? "yes" : "no")
                       << " completed=" << (entry.instruction_completed ? "yes" : "no");
             if (entry.exception_taken)
                 std::cout << " exception=" << entry.exception_code
-                          << " EPC=0x" << std::hex << entry.exception_epc << std::dec;
+                          << " EPC=0x" << std::hex << entry.exception_epc
+                          << " BadVAddr=0x" << entry.bad_vaddr
+                          << std::dec;
+            if (entry.memory_operand_valid) {
+                std::cout << " mem={base=r" << static_cast<unsigned>(entry.memory_base_register)
+                          << ":0x" << std::hex << entry.memory_base_value
+                          << " imm=" << std::dec << entry.memory_immediate
+                          << " eff=0x" << std::hex << entry.memory_effective_address
+                          << " width=" << std::dec << entry.memory_access_width
+                          << " dir=" << (entry.memory_store ? "store" : "load");
+                if (entry.memory_effective_address_canonical32) {
+                    std::cout << " addr32=0x" << std::hex << entry.memory_effective_address_32
+                              << " main_ram_region="
+                              << main_ram_region_name(entry.memory_main_ram_region)
+                              << " in_range=" << (entry.memory_main_ram_in_range ? "yes" : "no")
+                              << " aligned=" << (entry.memory_main_ram_aligned ? "yes" : "no");
+                    if (entry.memory_main_ram_in_range)
+                        std::cout << " offset=0x" << entry.memory_main_ram_offset;
+                } else {
+                    std::cout << " addr32=non-canonical";
+                }
+                std::cout << "}";
+            }
             std::cout << "\n";
         }
     };
