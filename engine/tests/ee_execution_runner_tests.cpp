@@ -116,6 +116,42 @@ int main() {
     assert(!fetch_fault.trace[0].fetched);
     assert(fetch_fault.trace[1].pc == exception_vector && fetch_fault.trace[1].fetched);
 
+    // Capture full memory-operand diagnostics for an accelerated-alias
+    // misalignment fault like the real BIOS trace at BadVAddr 0x3084FFFF.
+    constexpr std::uint32_t fault_start = 0x80001100U;
+    constexpr std::uint32_t lw_t1_0_s0 = (0x23U << 26U) | (16U << 21U) | (9U << 16U);
+    retroshelf::Ps2EeMemoryMap full_ram_memory;
+    retroshelf::Cpu full_ram_cpu;
+    retroshelf::EeExecutionRunner full_ram_runner(full_ram_cpu, full_ram_memory);
+    full_ram_cpu.set_pc(fault_start);
+    full_ram_cpu.set_reg(16U, 0x3084FFFFU);
+    assert(full_ram_memory.write(fault_start, 4U, lw_t1_0_s0, &error));
+    const auto misaligned_lw = full_ram_runner.run(1U);
+    assert(misaligned_lw.instructions_executed == 1U);
+    assert(misaligned_lw.reason == retroshelf::EeExecutionRunner::StopReason::InstructionLimit);
+    assert(misaligned_lw.trace.size() == 1U);
+    const auto& fault_entry = misaligned_lw.trace[0];
+    assert(fault_entry.pc == fault_start);
+    assert(fault_entry.instruction == lw_t1_0_s0);
+    assert(fault_entry.exception_taken);
+    assert(fault_entry.exception_code == retroshelf::Cpu::ExcAddressErrorLoad);
+    assert(fault_entry.bad_vaddr == 0x3084FFFFU);
+    assert(fault_entry.memory_operand_valid);
+    assert(fault_entry.memory_base_register == 16U);
+    assert(fault_entry.memory_target_register == 9U);
+    assert(fault_entry.memory_immediate == 0);
+    assert(fault_entry.memory_base_value == 0x3084FFFFU);
+    assert(fault_entry.memory_effective_address == 0x3084FFFFU);
+    assert(fault_entry.memory_access_width == 4U);
+    assert(!fault_entry.memory_store);
+    assert(fault_entry.memory_effective_address_canonical32);
+    assert(fault_entry.memory_effective_address_32 == 0x3084FFFFU);
+    assert(fault_entry.memory_main_ram_region ==
+           retroshelf::EeExecutionRunner::TraceEntry::MainRamRegion::Accelerated);
+    assert(fault_entry.memory_main_ram_in_range);
+    assert(!fault_entry.memory_main_ram_aligned);
+    assert(fault_entry.memory_main_ram_offset == 0x0084FFFFU);
+
     // If the exception vector itself is unmapped, stop instead of repeatedly
     // faulting at the same vector until the instruction budget is exhausted.
     retroshelf::Ps2EeMemoryMap no_handler_memory(0x100U);
